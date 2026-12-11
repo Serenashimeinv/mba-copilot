@@ -27,7 +27,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pptx import Presentation
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
@@ -791,6 +791,9 @@ class ChatRequest(BaseModel):
     history: list[dict[str, Any]] | None = None
     settings: ChatSettings | None = None
     document_ids: list[str] | None = None
+    # What to search the documents for, when it differs from the message (the Quiz me button:
+    # "Quiz me" matches no passage, so the search asks for the material worth testing).
+    retrieval_query: str | None = Field(default=None, max_length=500)
 
 
 class ChatResponse(BaseModel):
@@ -830,7 +833,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
         nothing_selected = request.document_ids == []
         similar: list[dict[str, Any]] = []
         if not nothing_selected:
-            query_embedding = generate_embedding(request.message)
+            query_embedding = generate_embedding(request.retrieval_query or request.message)
 
             # Retrieve more candidates than we'll use
             similar = query_similar(

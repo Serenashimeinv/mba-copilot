@@ -5,6 +5,7 @@ import {
   ChevronRight,
   FileText,
   FolderUp,
+  GraduationCap,
   Menu,
   MessageSquarePlus,
   Send,
@@ -114,6 +115,14 @@ function writeStoredList(key: string, list: string[]): void {
     // The change still applies for this visit.
   }
 }
+
+// "Quiz me": the message the student sees, and what the search looks for (a question like
+// "Quiz me" matches no passage, so the search asks for the material worth testing).
+const QUIZ_REQUEST =
+  'Quiz me with five questions on my ticked documents. Number them 1 to 5 and ask all five ' +
+  'at once, then wait for my answers. When I answer, tell me which I got right and which I ' +
+  'got wrong, and for each one give the correct answer and its source.';
+const QUIZ_SEARCH = 'key concepts, definitions, frameworks, arguments and findings';
 
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -249,16 +258,15 @@ export default function Home() {
     }
   }, [error]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim() || isLoading) return;
+  // Send one message. `retrievalQuery` (the Quiz me button) sets what the document search
+  // looks for, when the message itself ("Quiz me") would match nothing.
+  const sendMessage = async (userMessage: string, retrievalQuery?: string) => {
+    if (!userMessage || isLoading) return;
     // undefined searches every document, [] none, and null means the document list
     // hasn't loaded, so the ticks can't be honoured yet (see lib/selection.ts).
     const scope = retrievalScope(selectedDocIds, documents.map((d) => d.id), documentsLoaded);
     if (scope === null) return;
 
-    const userMessage = input.trim();
-    setInput('');
     setMessages((prev) => [...prev, { role: 'user', content: userMessage }]);
     setIsLoading(true);
     setError(null);
@@ -272,6 +280,7 @@ export default function Home() {
           history: messages.map(({ role, content }) => ({ role, content })), // Only send role and content, not sources
           settings: settings,
           document_ids: scope,
+          retrieval_query: retrievalQuery,
         }),
       });
 
@@ -303,6 +312,18 @@ export default function Home() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const userMessage = input.trim();
+    if (!userMessage || isLoading) return;
+    setInput('');
+    void sendMessage(userMessage);
+  };
+
+  const handleQuiz = () => {
+    void sendMessage(QUIZ_REQUEST, QUIZ_SEARCH);
   };
 
   const processFiles = useCallback(async (files: File[]) => {
@@ -899,6 +920,15 @@ export default function Home() {
                 )}
               </div>
             </div>
+            <button
+              onClick={handleQuiz}
+              disabled={isLoading || !documentsLoaded || searchScope === 'no documents'}
+              className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-columbia-700 bg-columbia-50 hover:bg-columbia-100 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Ask me five questions about the ticked documents"
+            >
+              <GraduationCap className="w-5 h-5" />
+              <span className="hidden sm:inline">Quiz me</span>
+            </button>
             <button
               onClick={handleNewChat}
               className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
